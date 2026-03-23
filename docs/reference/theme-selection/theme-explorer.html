@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Theme Explorer</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0e0e0e; color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+/* ── Gallery ── */
+#gallery { padding: 32px; max-width: 1200px; margin: 0 auto; }
+#gallery h1 { font-size: 22px; font-weight: 600; }
+.gallery-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.gallery-header .sub { font-size: 13px; color: #888; }
+.restore-btn { background: #1a1a1a; border: 1px solid #333; border-radius: 6px; padding: 6px 14px; color: #999; font-size: 12px; cursor: pointer; position: relative; }
+.restore-btn:hover { border-color: #555; color: #fff; }
+.restore-dropdown { position: absolute; top: 100%; right: 0; margin-top: 4px; background: #1a1a1a; border: 1px solid #333; border-radius: 6px; min-width: 200px; z-index: 20; display: none; overflow: hidden; }
+.restore-dropdown.open { display: block; }
+.restore-item { padding: 8px 14px; font-size: 12px; color: #999; cursor: pointer; border-bottom: 1px solid #222; }
+.restore-item:hover { background: #222; color: #fff; }
+.restore-item:last-child { border-bottom: none; }
+.tier-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; color: #555; margin: 20px 0 10px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.theme-card { border-radius: 8px; overflow: hidden; border: 1px solid #222; cursor: pointer; position: relative; transition: all 0.15s; outline: none; }
+.theme-card:hover { border-color: #444; transform: translateY(-2px); }
+.theme-card:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.theme-card.selected { border-color: #3b82f6; }
+.theme-card.dismissed { display: none; }
+.card-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; z-index: 2; }
+.card-number { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; border-radius: 4px; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: #888; z-index: 2; }
+.card-btn { width: 24px; height: 24px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.15); background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; font-size: 12px; cursor: pointer; transition: all 0.15s; backdrop-filter: blur(4px); }
+.card-btn:hover { border-color: rgba(255,255,255,0.3); background: rgba(0,0,0,0.9); }
+.card-btn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.card-btn.check.checked { background: #3b82f6; border-color: #3b82f6; }
+.preview { aspect-ratio: 16/9; position: relative; overflow: hidden; }
+.card-info { padding: 8px 10px; background: #141414; border-top: 1px solid #222; }
+.card-info h3 { font-size: 12px; font-weight: 600; }
+.card-info p { font-size: 10px; color: #666; margin-top: 2px; }
+#bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a1a; border-top: 1px solid #333; padding: 10px 32px; display: flex; align-items: center; justify-content: center; z-index: 10; font-size: 13px; color: #999; gap: 8px; }
+#bottom-bar strong { color: #fff; }
+
+/* ── Detail ── */
+#detail { display: none; }
+.detail-topbar { position: sticky; top: 0; z-index: 10; background: #111; border-bottom: 1px solid #222; padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; backdrop-filter: blur(8px); background: rgba(17,17,17,0.92); }
+.topbar-left { display: flex; align-items: center; gap: 12px; }
+.topbar-center { display: flex; align-items: center; gap: 16px; }
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+.top-btn { padding: 5px 12px; border-radius: 5px; border: 1px solid #333; background: #1a1a1a; color: #999; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: all 0.15s; font-family: inherit; }
+.top-btn:hover { border-color: #555; color: #fff; }
+.top-btn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.top-btn.active { border-color: #3b82f6; color: #3b82f6; background: rgba(59,130,246,0.1); }
+.top-btn.dismiss-btn:hover { border-color: #f43f5e; color: #f43f5e; }
+.nav-btn { width: 32px; height: 32px; border-radius: 6px; border: 1px solid #333; background: #1a1a1a; color: #999; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; font-family: inherit; }
+.nav-btn:hover { border-color: #555; color: #fff; }
+.nav-btn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.nav-btn:disabled { opacity: 0.3; cursor: default; }
+.restore-btn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.restore-item:focus-visible { outline: 2px solid #3b82f6; outline-offset: -2px; }
+.theme-name { font-size: 15px; font-weight: 600; }
+.theme-desc { font-size: 11px; color: #666; }
+.slides-stack { display: flex; flex-direction: column; gap: 20px; align-items: center; padding: 24px; padding-bottom: 60px; }
+.slide-frame { width: 840px; max-width: 100%; }
+.slide-frame .slide-label { font-size: 10px; color: #444; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 1px; }
+.slide-render { width: 840px; max-width: 100%; aspect-ratio: 1280/720; border-radius: 6px; overflow: hidden; border: 1px solid #222; position: relative; }
+
+@media (max-width: 1000px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 700px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+
+<div id="gallery">
+  <div class="gallery-header">
+    <div>
+      <h1>Theme Explorer</h1>
+      <div class="sub">Click to preview. Tab + Enter to shortlist. Q to hide in detail view.</div>
+    </div>
+    <button class="restore-btn" id="restore-btn" onclick="toggleRestore()" style="display:none;">
+      Restore hidden (<span id="dismiss-count">0</span>)
+      <div class="restore-dropdown" id="restore-dropdown"></div>
+    </button>
+  </div>
+
+  <div class="tier-label">Tier 1 — Safe Bets</div>
+  <div class="grid" id="tier1"></div>
+  <div class="tier-label">Tier 2 — Personality</div>
+  <div class="grid" id="tier2"></div>
+  <div class="tier-label">Tier 3 — Bold</div>
+  <div class="grid" id="tier3"></div>
+  <div style="height:50px;"></div>
+</div>
+
+<div id="detail">
+  <div class="detail-topbar">
+    <div class="topbar-left">
+      <button class="top-btn" onclick="showGallery()">← Back (Esc)</button>
+      <div>
+        <div class="theme-name" id="d-name"></div>
+        <div class="theme-desc" id="d-desc"></div>
+      </div>
+    </div>
+    <div class="topbar-center">
+      <button class="nav-btn" id="nav-prev" onclick="navTheme(-1)" title="Previous theme (A)">◀</button>
+      <button class="nav-btn" id="nav-next" onclick="navTheme(1)" title="Next theme (D)">▶</button>
+    </div>
+    <div class="topbar-right">
+      <button class="top-btn" id="d-shortlist" onclick="toggleShortlistFromDetail()">☐ Shortlist (E)</button>
+      <button class="top-btn dismiss-btn" id="d-hide" onclick="hideAndAdvance()">Hide (Q)</button>
+    </div>
+  </div>
+  <div class="slides-stack" id="slides-stack"></div>
+</div>
+
+<div id="bottom-bar">
+  <strong id="sel-count">0</strong> shortlisted · <span id="vis-count">12</span> visible · <span id="hid-count">0</span> hidden
+  <span id="shortcut-legend" style="display:none;margin-left:16px;color:#555;border-left:1px solid #333;padding-left:16px;">
+    W/S slides · A/D themes · E shortlist · Q hide · Esc back
+  </span>
+</div>
+
+<script>
+const themes = [
+  {id:"midnight",name:"Midnight",tier:1,desc:"Pure black + blue accent",bg:"#0a0a0a",surface:"#141414",border:"#222",text:"#ffffff",muted:"#888",accent:"#3b82f6",codeBg:"#141414",kw:"#c678dd",fn:"#61dafb",str:"#98c379",vr:"#e06c75",num:"#d19a66"},
+  {id:"carbon",name:"Carbon",tier:1,desc:"Pure black + white only",bg:"#000000",surface:"#0a0a0a",border:"#1a1a1a",text:"#ffffff",muted:"#666",accent:"#ffffff",codeBg:"#0a0a0a",kw:"#888",fn:"#fff",str:"#aaa",vr:"#ccc",num:"#999"},
+  {id:"slate",name:"Slate",tier:1,desc:"Blue-gray + steel accent",bg:"#0f1419",surface:"#1a2028",border:"#2a3040",text:"#e0e6ed",muted:"#7a8694",accent:"#5b9bd5",codeBg:"#1a2028",kw:"#c678dd",fn:"#5bb8f5",str:"#98c379",vr:"#e06c75",num:"#d19a66"},
+  {id:"nord",name:"Nord",tier:1,desc:"Polar night + nord palette",bg:"#2e3440",surface:"#3b4252",border:"#434c5e",text:"#eceff4",muted:"#8892a4",accent:"#88c0d0",codeBg:"#3b4252",kw:"#b48ead",fn:"#88c0d0",str:"#a3be8c",vr:"#d08770",num:"#b48ead"},
+  {id:"terminal",name:"Terminal",tier:2,desc:"Green-black + scanlines",bg:"#0a0f0a",surface:"#0f160f",border:"#1a2a1a",text:"#33ff33",muted:"#2a8a2a",accent:"#33ff33",codeBg:"#0f160f",kw:"#66d9ef",fn:"#33ff33",str:"#e6db74",vr:"#a6e22e",num:"#ae81ff"},
+  {id:"obsidian",name:"Obsidian",tier:2,desc:"Warm charcoal + amber",bg:"#121010",surface:"#1c1816",border:"#2a2420",text:"#f0e6dc",muted:"#8a7e72",accent:"#f59e0b",codeBg:"#1c1816",kw:"#e0a060",fn:"#f5c462",str:"#a8c070",vr:"#e08060",num:"#d09050"},
+  {id:"dracula",name:"Dracula",tier:2,desc:"Classic Dracula palette",bg:"#282a36",surface:"#343746",border:"#44475a",text:"#f8f8f2",muted:"#6272a4",accent:"#bd93f9",codeBg:"#343746",kw:"#ff79c6",fn:"#50fa7b",str:"#f1fa8c",vr:"#ffb86c",num:"#bd93f9"},
+  {id:"arctic",name:"Arctic",tier:2,desc:"Cool blue-gray + frosted",bg:"#0c1220",surface:"#141e30",border:"#1e2e44",text:"#e8edf5",muted:"#6b7d96",accent:"#7dd3fc",codeBg:"#141e30",kw:"#c4b5fd",fn:"#7dd3fc",str:"#86efac",vr:"#fca5a5",num:"#fcd34d"},
+  {id:"neon",name:"Neon",tier:3,desc:"Black + cyan glow",bg:"#050505",surface:"#0a0a0a",border:"#0e2a2a",text:"#e0ffff",muted:"#336666",accent:"#06d6d6",codeBg:"#0a0a0a",kw:"#ff6ac1",fn:"#06d6d6",str:"#5af78e",vr:"#ff9f43",num:"#06d6d6"},
+  {id:"violet",name:"Violet Hour",tier:3,desc:"Deep purple + violet",bg:"#0e0816",surface:"#18102a",border:"#2a1e44",text:"#e8dff5",muted:"#7a6b99",accent:"#a78bfa",codeBg:"#18102a",kw:"#f472b6",fn:"#a78bfa",str:"#86efac",vr:"#fbbf24",num:"#c4b5fd"},
+  {id:"ember",name:"Ember",tier:3,desc:"Warm dark + orange-red",bg:"#110808",surface:"#1a0e0e",border:"#2a1515",text:"#fce4d6",muted:"#8a5a4a",accent:"#f97316",codeBg:"#1a0e0e",kw:"#fb923c",fn:"#f97316",str:"#a3e635",vr:"#f87171",num:"#fbbf24"},
+  {id:"cosmos",name:"Cosmos",tier:3,desc:"Dark purple + starfield",bg:"#08060e",surface:"#100e18",border:"#1e1a2e",text:"#e0daf0",muted:"#6a5f8a",accent:"#818cf8",codeBg:"#100e18",kw:"#f472b6",fn:"#818cf8",str:"#86efac",vr:"#fbbf24",num:"#a78bfa"},
+];
+
+let shortlisted = new Set(JSON.parse(localStorage.getItem('te-shortlisted') || '[]'));
+let dismissed = new Set(JSON.parse(localStorage.getItem('te-dismissed') || '[]'));
+let currentId = null;
+let detailScrollY = 0;
+
+function persistState() {
+  localStorage.setItem('te-shortlisted', JSON.stringify(Array.from(shortlisted)));
+  localStorage.setItem('te-dismissed', JSON.stringify(Array.from(dismissed)));
+}
+
+function emit(data) { if (window.__brainstormEmit) window.__brainstormEmit(data); }
+function emitState() {
+  emit({type:'click', choice: Array.from(shortlisted).join(','), text: 'Shortlisted: ' + (shortlisted.size ? Array.from(shortlisted).join(', ') : 'none') + ' | Dismissed: ' + (dismissed.size ? Array.from(dismissed).join(', ') : 'none')});
+}
+
+function visibleThemes() { return themes.filter(t => !dismissed.has(t.id)); }
+function visibleInTier(tier) { return themes.filter(t => t.tier === tier && !dismissed.has(t.id)); }
+
+// ── Gallery ──
+function renderGallery() {
+  [1,2,3].forEach(tier => {
+    const el = document.getElementById('tier' + tier);
+    const items = visibleInTier(tier);
+    el.innerHTML = '';
+    items.forEach((t, i) => {
+      const num = themes.indexOf(t) + 1;
+      const card = document.createElement('div');
+      card.className = 'theme-card' + (shortlisted.has(t.id) ? ' selected' : '');
+      card.innerHTML = `
+        <div class="card-actions">
+          <button class="card-btn check ${shortlisted.has(t.id)?'checked':''}" tabindex="0" onclick="event.stopPropagation();toggleShortlistFor('${t.id}')" aria-label="Shortlist ${t.name}">
+            ${shortlisted.has(t.id)?'✓':''}
+          </button>
+        </div>
+        <div class="card-number">${num}</div>
+        <div class="preview">${miniPreview(t)}</div>
+        <div class="card-info"><h3>${num}. ${t.name}</h3><p>${t.desc}</p></div>
+      `;
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', num + '. ' + t.name + ' — ' + t.desc);
+      card.addEventListener('click', () => showDetail(t.id));
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter') showDetail(t.id); });
+      el.appendChild(card);
+    });
+  });
+  updateCounts();
+}
+
+function miniPreview(t) {
+  return `<div style="width:100%;height:100%;background:${t.bg};display:flex;flex-direction:column;justify-content:center;padding:14px 18px;position:relative;">
+    <div style="font-size:13px;font-weight:700;color:${t.text};margin-bottom:5px;">Making Videos with Claude</div>
+    <div style="font-size:8px;color:${t.muted};margin-bottom:8px;">From React Components to YouTube</div>
+    <div style="background:${t.codeBg};border-radius:3px;padding:5px 7px;font-family:monospace;font-size:8px;line-height:1.5;border:1px solid ${t.border};">
+      <span style="color:${t.kw}">const</span> <span style="color:${t.vr}">frame</span> <span style="color:${t.muted}">=</span> <span style="color:${t.fn}">useCurrentFrame</span><span style="color:${t.muted}">();</span>
+    </div>
+    <div style="display:flex;gap:3px;margin-top:6px;align-items:center;">
+      <div style="width:3px;height:3px;border-radius:50%;background:${t.accent};"></div>
+      <div style="font-size:8px;color:${t.muted};">React → video frames</div>
+    </div>
+  </div>`;
+}
+
+// ── Hide / Restore ──
+function hideTheme(id) {
+  dismissed.add(id);
+  persistState();
+  renderGallery();
+  updateRestore();
+  emitState();
+}
+
+function hideAndAdvance() {
+  if (!currentId) return;
+  const vis = visibleThemes();
+  const idx = vis.findIndex(t => t.id === currentId);
+  const hiddenId = currentId;
+  hideTheme(hiddenId);
+  const newVis = visibleThemes();
+  if (newVis.length === 0) { showGallery(); return; }
+  const nextIdx = Math.min(idx, newVis.length - 1);
+  showDetail(newVis[nextIdx].id);
+}
+
+function restoreTheme(id) {
+  dismissed.delete(id);
+  persistState();
+  renderGallery();
+  updateRestore();
+  emitState();
+}
+
+function updateRestore() {
+  const btn = document.getElementById('restore-btn');
+  const dd = document.getElementById('restore-dropdown');
+  const cnt = document.getElementById('dismiss-count');
+  cnt.textContent = dismissed.size;
+  btn.style.display = dismissed.size > 0 ? 'block' : 'none';
+  dd.innerHTML = '';
+  dismissed.forEach(id => {
+    const t = themes.find(x => x.id === id);
+    const item = document.createElement('button');
+    item.className = 'restore-item';
+    item.style.cssText = 'width:100%;text-align:left;background:none;font-family:inherit;';
+    item.textContent = t.name + ' — ' + t.desc;
+    item.onclick = (e) => { e.stopPropagation(); restoreTheme(id); };
+    dd.appendChild(item);
+  });
+}
+
+function toggleRestore() {
+  document.getElementById('restore-dropdown').classList.toggle('open');
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#restore-btn')) document.getElementById('restore-dropdown').classList.remove('open');
+});
+
+// ── Shortlist ──
+function toggleShortlistFor(id) {
+  if (shortlisted.has(id)) shortlisted.delete(id); else shortlisted.add(id);
+  persistState();
+  renderGallery();
+  updateDetailShortlist();
+  emitState();
+  // Re-focus the checkbox that was just toggled
+  const btn = document.querySelector(`button[aria-label="Shortlist ${themes.find(t=>t.id===id).name}"]`);
+  if (btn) btn.focus();
+}
+
+function toggleShortlist() {
+  if (currentId) toggleShortlistFor(currentId);
+}
+function toggleShortlistFromDetail() {
+  toggleShortlist();
+}
+
+function updateDetailShortlist() {
+  const el = document.getElementById('d-shortlist');
+  if (!currentId) return;
+  if (shortlisted.has(currentId)) {
+    el.textContent = '☑ Shortlisted';
+    el.classList.add('active');
+  } else {
+    el.textContent = '☐ Shortlist';
+    el.classList.remove('active');
+  }
+}
+
+function updateCounts() {
+  document.getElementById('sel-count').textContent = shortlisted.size;
+  document.getElementById('vis-count').textContent = visibleThemes().length;
+  document.getElementById('hid-count').textContent = dismissed.size;
+}
+
+// ── Detail ──
+function showDetail(id) {
+  currentId = id;
+  const t = themes.find(x => x.id === id);
+  document.getElementById('gallery').style.display = 'none';
+  document.getElementById('detail').style.display = 'block';
+  document.getElementById('shortcut-legend').style.display = 'inline';
+  const num = themes.indexOf(t) + 1;
+  document.getElementById('d-name').textContent = num + '. ' + t.name;
+  document.getElementById('d-desc').textContent = t.desc;
+  updateDetailShortlist();
+  updateNavButtons();
+  renderSlides(t);
+  window.scrollTo(0, 0);
+}
+
+function showGallery() {
+  currentId = null;
+  document.getElementById('detail').style.display = 'none';
+  document.getElementById('gallery').style.display = 'block';
+  document.getElementById('shortcut-legend').style.display = 'none';
+  renderGallery();
+}
+
+function dismissFromDetail() {
+  if (currentId) dismissTheme(currentId);
+}
+
+// ── Navigation ──
+function navTheme(dir) {
+  const vis = visibleThemes();
+  const idx = vis.findIndex(t => t.id === currentId);
+  let next = idx + dir;
+  if (next < 0) next = vis.length - 1;
+  if (next >= vis.length) next = 0;
+  detailScrollY = window.scrollY;
+  showDetail(vis[next].id);
+  window.scrollTo(0, detailScrollY);
+}
+
+function updateNavButtons() {
+  const vis = visibleThemes();
+  const idx = vis.findIndex(t => t.id === currentId);
+  document.getElementById('nav-prev').disabled = false;
+  document.getElementById('nav-next').disabled = false;
+  const prev = vis[(idx - 1 + vis.length) % vis.length].name;
+  const next = vis[(idx + 1) % vis.length].name;
+  document.getElementById('nav-prev').title = prev ? 'Previous: ' + prev : '';
+  document.getElementById('nav-next').title = next ? 'Next: ' + next : '';
+}
+
+// Keyboard nav
+function navSlide(dir) {
+  const frames = document.querySelectorAll('.slide-frame');
+  if (!frames.length) return;
+  const topbar = document.querySelector('.detail-topbar');
+  const offset = topbar ? topbar.offsetHeight + 12 : 60;
+  let target = null;
+  if (dir > 0) {
+    for (const f of frames) {
+      if (f.getBoundingClientRect().top > offset + 10) { target = f; break; }
+    }
+    if (!target) target = frames[frames.length - 1];
+  } else {
+    for (let i = frames.length - 1; i >= 0; i--) {
+      if (frames[i].getBoundingClientRect().top < offset - 10) { target = frames[i]; break; }
+    }
+    if (!target) target = frames[0];
+  }
+  window.scrollTo({ top: target.offsetTop - offset, behavior: 'smooth' });
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!currentId) return;
+  const key = e.key.toLowerCase();
+  if ('awsdeq'.includes(key) || ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+  }
+  if (key === 'a' || e.key === 'ArrowLeft') navTheme(-1);
+  if (key === 'd' || e.key === 'ArrowRight') navTheme(1);
+  if (key === 'w' || e.key === 'ArrowUp') navSlide(-1);
+  if (key === 's' || e.key === 'ArrowDown') navSlide(1);
+  if (key === 'e') toggleShortlist();
+  if (key === 'q') hideAndAdvance();
+  if (e.key === 'Escape') showGallery();
+});
+
+// ── Render Slides ──
+function renderSlides(t) {
+  const stack = document.getElementById('slides-stack');
+  stack.innerHTML = `
+    <!-- 1. Title -->
+    <div class="slide-frame"><div class="slide-label">1. Title Slide</div>
+    <div class="slide-render" style="background:${t.bg};display:flex;align-items:center;justify-content:center;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 120%,${t.accent}15 0%,transparent 70%);"></div>
+      <div style="text-align:center;position:relative;z-index:1;">
+        <div style="font-size:48px;font-weight:700;color:${t.text};letter-spacing:-1.5px;line-height:1.15;">Making Videos with<br>Claude + Remotion</div>
+        <div style="font-size:20px;color:${t.muted};margin-top:14px;">From React Components to YouTube</div>
+        <div style="font-size:14px;color:${t.border};margin-top:28px;">Jigar Gosar</div>
+      </div>
+    </div></div>
+
+    <!-- 2. Content -->
+    <div class="slide-frame"><div class="slide-label">2. Content Slide</div>
+    <div class="slide-render" style="background:${t.bg};display:flex;flex-direction:column;justify-content:center;padding:50px 70px;">
+      <div style="font-size:32px;font-weight:700;color:${t.text};margin-bottom:28px;">Why Remotion?</div>
+      ${['React components become video frames','Programmatic animations with spring()','Render to MP4, WebM, or GIF','Full TypeScript + Tailwind support'].map((txt,i) => `
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;opacity:${i<2?1:i===2?0.4:0.15};">
+          <div style="width:7px;height:7px;border-radius:50%;background:${t.accent};flex-shrink:0;"></div>
+          <div style="font-size:20px;color:${t.text};">${txt}</div>
+        </div>`).join('')}
+    </div></div>
+
+    <!-- 3. Code -->
+    <div class="slide-frame"><div class="slide-label">3. Code Slide</div>
+    <div class="slide-render" style="background:${t.bg};display:flex;flex-direction:column;justify-content:center;padding:50px 70px;">
+      <div style="font-size:12px;font-weight:600;color:${t.muted};margin-bottom:14px;text-transform:uppercase;letter-spacing:2px;">Your First Composition</div>
+      <div style="background:${t.codeBg};border-radius:10px;padding:28px;font-family:'JetBrains Mono',Consolas,monospace;font-size:18px;line-height:1.8;border:1px solid ${t.border};">
+        <div><span style="color:${t.kw}">export const</span> <span style="color:${t.fn}">MyVideo</span> <span style="color:${t.muted}">=</span> <span style="color:${t.kw}">()</span> <span style="color:${t.kw}">=&gt;</span> <span style="color:${t.muted}">{</span></div>
+        <div style="background:${t.accent}12;margin:3px -28px;padding:0 28px;border-left:3px solid ${t.accent};">  <span style="color:${t.kw}">const</span> <span style="color:${t.vr}">frame</span> <span style="color:${t.muted}">=</span> <span style="color:${t.fn}">useCurrentFrame</span><span style="color:${t.muted}">();</span></div>
+        <div>  <span style="color:${t.kw}">const</span> <span style="color:${t.vr}">opacity</span> <span style="color:${t.muted}">=</span> <span style="color:${t.fn}">spring</span><span style="color:${t.muted}">({</span> <span style="color:${t.vr}">frame</span><span style="color:${t.muted}">,</span> <span style="color:${t.vr}">fps</span> <span style="color:${t.muted}">});</span></div>
+        <div>  <span style="color:${t.kw}">return</span> <span style="color:${t.vr}">&lt;div</span> <span style="color:${t.fn}">style</span><span style="color:${t.muted}">={{</span> <span style="color:${t.vr}">opacity</span> <span style="color:${t.muted}">}}></span><span style="color:${t.str}">Hello!</span><span style="color:${t.vr}">&lt;/div&gt;</span></div>
+        <div><span style="color:${t.muted}">};</span></div>
+      </div>
+    </div></div>
+
+    <!-- 4. Split -->
+    <div class="slide-frame"><div class="slide-label">4. Split Slide</div>
+    <div class="slide-render" style="background:${t.bg};display:flex;gap:20px;padding:50px;">
+      <div style="flex:1;background:${t.codeBg};border-radius:10px;padding:24px;font-family:'JetBrains Mono',Consolas,monospace;font-size:15px;line-height:1.8;border:1px solid ${t.border};display:flex;flex-direction:column;justify-content:center;">
+        <div><span style="color:${t.kw}">const</span> <span style="color:${t.vr}">opacity</span> <span style="color:${t.muted}">=</span></div>
+        <div>  <span style="color:${t.fn}">spring</span><span style="color:${t.muted}">({</span></div>
+        <div>    <span style="color:${t.vr}">frame</span><span style="color:${t.muted}">,</span> <span style="color:${t.vr}">fps</span><span style="color:${t.muted}">,</span></div>
+        <div>    <span style="color:${t.vr}">config</span><span style="color:${t.muted}">: {</span></div>
+        <div>      <span style="color:${t.vr}">damping</span><span style="color:${t.muted}">:</span> <span style="color:${t.num}">200</span></div>
+        <div>    <span style="color:${t.muted}">}</span></div>
+        <div>  <span style="color:${t.muted}">});</span></div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:16px;">
+        <div style="font-size:26px;font-weight:700;color:${t.text};margin-bottom:14px;">spring() Basics</div>
+        <div style="font-size:16px;color:${t.muted};line-height:1.6;margin-bottom:20px;">Physics-based animation that produces natural easing. Returns 0→1 over the specified duration.</div>
+        <div style="height:5px;background:${t.surface};border-radius:3px;overflow:hidden;">
+          <div style="width:65%;height:100%;background:linear-gradient(90deg,${t.accent},${t.accent}aa);border-radius:3px;"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:${t.muted};"><span>0.0</span><span>1.0</span></div>
+      </div>
+    </div></div>
+
+    <!-- 5. Image -->
+    <div class="slide-frame"><div class="slide-label">5. Image Slide</div>
+    <div class="slide-render" style="background:${t.bg};display:flex;align-items:center;justify-content:center;padding:36px;">
+      <div style="width:100%;height:100%;background:linear-gradient(135deg,${t.surface} 0%,${t.bg} 50%,${t.surface} 100%);border-radius:10px;border:1px solid ${t.border};display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;">
+        <div style="text-align:center;"><div style="font-size:56px;opacity:0.15;">&#128247;</div><div style="font-size:14px;color:${t.muted};margin-top:6px;">Your screenshot here</div></div>
+        <div style="position:absolute;bottom:0;left:0;right:0;padding:10px 18px;background:linear-gradient(transparent,${t.bg}ee);font-size:13px;color:${t.muted};">Remotion Studio — live preview</div>
+      </div>
+    </div></div>
+
+    <!-- 6. Section Divider -->
+    <div class="slide-frame"><div class="slide-label">6. Section Divider</div>
+    <div class="slide-render" style="background:${t.bg};display:flex;align-items:center;justify-content:center;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,${t.accent}0a 0%,transparent 60%);"></div>
+      <div style="text-align:center;position:relative;z-index:1;">
+        <div style="font-size:100px;font-weight:800;color:${t.accent};opacity:0.1;letter-spacing:-3px;line-height:1;">02</div>
+        <div style="font-size:38px;font-weight:700;color:${t.text};margin-top:-8px;">Getting Started</div>
+        <div style="width:40px;height:3px;background:${t.accent};margin:16px auto 0;border-radius:2px;"></div>
+      </div>
+    </div></div>
+
+    <!-- 7. Demo -->
+    <div class="slide-frame"><div class="slide-label">7. Demo Slide</div>
+    <div class="slide-render" style="background:${t.bg};padding:40px 56px;display:flex;flex-direction:column;gap:16px;justify-content:center;">
+      <div style="background:${t.surface};border-radius:8px;overflow:hidden;border:1px solid ${t.border};flex:1;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;gap:7px;padding:8px 12px;background:${t.bg};border-bottom:1px solid ${t.border};">
+          <div style="display:flex;gap:5px;">
+            <div style="width:10px;height:10px;border-radius:50%;background:#ff5f56;"></div>
+            <div style="width:10px;height:10px;border-radius:50%;background:#ffbd2e;"></div>
+            <div style="width:10px;height:10px;border-radius:50%;background:#27c93f;"></div>
+          </div>
+          <div style="flex:1;background:${t.surface};border-radius:4px;padding:4px 10px;font-size:12px;color:${t.muted};font-family:monospace;">localhost:3000</div>
+        </div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:center;">
+          <div style="text-align:center;"><div style="font-size:16px;color:${t.text};font-weight:600;">Live Demo Content</div><div style="font-size:13px;color:${t.muted};margin-top:3px;">Your React app here</div></div>
+        </div>
+      </div>
+      <div style="background:${t.bg};border-radius:6px;overflow:hidden;border:1px solid ${t.border};">
+        <div style="display:flex;align-items:center;gap:5px;padding:6px 10px;border-bottom:1px solid ${t.border};">
+          <div style="display:flex;gap:4px;">
+            <div style="width:8px;height:8px;border-radius:50%;background:#ff5f56;"></div>
+            <div style="width:8px;height:8px;border-radius:50%;background:#ffbd2e;"></div>
+            <div style="width:8px;height:8px;border-radius:50%;background:#27c93f;"></div>
+          </div>
+          <div style="font-size:11px;color:${t.muted};margin-left:3px;">Terminal</div>
+        </div>
+        <div style="padding:12px 16px;font-family:'JetBrains Mono',monospace;font-size:14px;line-height:1.9;">
+          <div><span style="color:${t.accent};">$</span> <span style="color:${t.text};">npx remotion render MyVideo out/video.mp4</span></div>
+          <div><span style="color:${t.muted};">Rendering frame 47/150...</span></div>
+          <div><span style="color:${t.accent};">Done!</span> <span style="color:${t.muted};">out/video.mp4 (4.2MB)</span></div>
+        </div>
+      </div>
+    </div></div>
+  `;
+}
+
+renderGallery();
+updateRestore();
+</script>
+</body>
+</html>

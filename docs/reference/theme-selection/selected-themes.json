@@ -1,0 +1,16 @@
+{
+  "selected": [
+    { "id": "midnight", "num": 1, "name": "Midnight", "desc": "Pure black + blue accent", "bg": "#0a0a0a", "surface": "#141414", "border": "#222", "text": "#ffffff", "muted": "#888", "accent": "#3b82f6", "codeBg": "#141414", "kw": "#c678dd", "fn": "#61dafb", "str": "#98c379", "vr": "#e06c75", "num_color": "#d19a66" },
+    { "id": "carbon", "num": 2, "name": "Carbon", "desc": "Pure black + white only", "bg": "#000000", "surface": "#0a0a0a", "border": "#1a1a1a", "text": "#ffffff", "muted": "#666", "accent": "#ffffff", "codeBg": "#0a0a0a", "kw": "#888", "fn": "#fff", "str": "#aaa", "vr": "#ccc", "num_color": "#999" },
+    { "id": "terminal", "num": 5, "name": "Terminal", "desc": "Green-black + scanlines", "bg": "#0a0f0a", "surface": "#0f160f", "border": "#1a2a1a", "text": "#33ff33", "muted": "#2a8a2a", "accent": "#33ff33", "codeBg": "#0f160f", "kw": "#66d9ef", "fn": "#33ff33", "str": "#e6db74", "vr": "#a6e22e", "num_color": "#ae81ff" },
+    { "id": "obsidian", "num": 6, "name": "Obsidian", "desc": "Warm charcoal + amber", "bg": "#121010", "surface": "#1c1816", "border": "#2a2420", "text": "#f0e6dc", "muted": "#8a7e72", "accent": "#f59e0b", "codeBg": "#1c1816", "kw": "#e0a060", "fn": "#f5c462", "str": "#a8c070", "vr": "#e08060", "num_color": "#d09050" },
+    { "id": "arctic", "num": 8, "name": "Arctic", "desc": "Cool blue-gray + frosted", "bg": "#0c1220", "surface": "#141e30", "border": "#1e2e44", "text": "#e8edf5", "muted": "#6b7d96", "accent": "#7dd3fc", "codeBg": "#141e30", "kw": "#c4b5fd", "fn": "#7dd3fc", "str": "#86efac", "vr": "#fca5a5", "num_color": "#fcd34d" },
+    { "id": "neon", "num": 9, "name": "Neon", "desc": "Black + cyan glow", "bg": "#050505", "surface": "#0a0a0a", "border": "#0e2a2a", "text": "#e0ffff", "muted": "#336666", "accent": "#06d6d6", "codeBg": "#0a0a0a", "kw": "#ff6ac1", "fn": "#06d6d6", "str": "#5af78e", "vr": "#ff9f43", "num_color": "#06d6d6" },
+    { "id": "violet", "num": 10, "name": "Violet Hour", "desc": "Deep purple + violet", "bg": "#0e0816", "surface": "#18102a", "border": "#2a1e44", "text": "#e8dff5", "muted": "#7a6b99", "accent": "#a78bfa", "codeBg": "#18102a", "kw": "#f472b6", "fn": "#a78bfa", "str": "#86efac", "vr": "#fbbf24", "num_color": "#c4b5fd" },
+    { "id": "ember", "num": 11, "name": "Ember", "desc": "Warm dark + orange-red", "bg": "#110808", "surface": "#1a0e0e", "border": "#2a1515", "text": "#fce4d6", "muted": "#8a5a4a", "accent": "#f97316", "codeBg": "#1a0e0e", "kw": "#fb923c", "fn": "#f97316", "str": "#a3e635", "vr": "#f87171", "num_color": "#fbbf24" },
+    { "id": "cosmos", "num": 12, "name": "Cosmos", "desc": "Dark purple + starfield", "bg": "#08060e", "surface": "#100e18", "border": "#1e1a2e", "text": "#e0daf0", "muted": "#6a5f8a", "accent": "#818cf8", "codeBg": "#100e18", "kw": "#f472b6", "fn": "#818cf8", "str": "#86efac", "vr": "#fbbf24", "num_color": "#a78bfa" }
+  ],
+  "rejected": ["slate", "nord", "dracula"],
+  "date": "2026-03-23",
+  "notes": "User prefers high-contrast themes with distinct personality. Backgrounds to be mixed-and-matched separately."
+}
