@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presentation Preview</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #000; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; user-select: none; }
+
+/* Slide canvas */
+#stage { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; }
+#slide-container { width: 1280px; height: 720px; position: relative; overflow: hidden; transform-origin: center center; }
+#slide-current, #slide-next { position: absolute; inset: 0; transition: opacity 0.5s ease; }
+#slide-next { opacity: 0; }
+
+/* Progress bar — bottom edge, minimal */
+#progress { position: fixed; bottom: 0; left: 0; height: 3px; background: var(--accent, #3b82f6); transition: width 0.3s linear; z-index: 100; }
+
+/* Slide counter — bottom right, subtle */
+#counter { position: fixed; bottom: 8px; right: 12px; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #333; z-index: 100; }
+
+/* Controls overlay — top, auto-hide */
+#controls { position: fixed; top: 0; left: 0; right: 0; padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.8); backdrop-filter: blur(8px); z-index: 100; opacity: 0; transition: opacity 0.3s; }
+#controls:hover, #controls.show { opacity: 1; }
+#controls select, #controls button { padding: 4px 10px; border-radius: 4px; border: 1px solid #333; background: #1a1a1a; color: #ccc; font-size: 12px; font-family: inherit; cursor: pointer; }
+#controls select:focus-visible, #controls button:focus-visible { outline: 2px solid var(--accent, #3b82f6); outline-offset: 2px; }
+#controls button:hover, #controls select:hover { border-color: #555; color: #fff; }
+.ctrl-group { display: flex; align-items: center; gap: 8px; }
+.ctrl-label { font-size: 11px; color: #666; }
+
+/* Help overlay */
+#help { position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(4px); z-index: 200; display: none; align-items: center; justify-content: center; }
+#help.open { display: flex; }
+#help-box { background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 28px 36px; max-width: 400px; }
+#help-box h2 { font-size: 16px; color: #fff; margin-bottom: 16px; }
+.shortcut-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; }
+.shortcut-row .key { color: #fff; font-family: 'JetBrains Mono', monospace; background: #222; padding: 1px 6px; border-radius: 3px; font-size: 11px; }
+.shortcut-row .desc { color: #888; }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="slide-container">
+    <div id="slide-current"></div>
+    <div id="slide-next"></div>
+  </div>
+</div>
+
+<div id="progress" style="width:0%"></div>
+<div id="counter"></div>
+
+<div id="controls">
+  <div class="ctrl-group">
+    <select id="pres-select" onchange="switchPresentation(this.value)"></select>
+    <select id="theme-select" onchange="switchTheme(this.value)"></select>
+  </div>
+  <div class="ctrl-group">
+    <button id="play-btn" onclick="togglePlay()">⏸ Pause</button>
+    <span class="ctrl-label">? for help</span>
+  </div>
+</div>
+
+<div id="help">
+  <div id="help-box">
+    <h2>Keyboard Shortcuts</h2>
+    <div class="shortcut-row"><span class="desc">Next slide</span><span class="key">D</span> <span class="key">→</span> <span class="key">Space</span></div>
+    <div class="shortcut-row"><span class="desc">Previous slide</span><span class="key">A</span> <span class="key">←</span></div>
+    <div class="shortcut-row"><span class="desc">Play / Pause</span><span class="key">P</span></div>
+    <div class="shortcut-row"><span class="desc">First slide</span><span class="key">Home</span></div>
+    <div class="shortcut-row"><span class="desc">Last slide</span><span class="key">End</span></div>
+    <div class="shortcut-row"><span class="desc">Toggle help</span><span class="key">?</span></div>
+    <div class="shortcut-row"><span class="desc">Toggle controls</span><span class="key">C</span></div>
+    <div class="shortcut-row"><span class="desc">Next theme</span><span class="key">T</span></div>
+    <div class="shortcut-row"><span class="desc">Next presentation</span><span class="key">N</span></div>
+    <div style="margin-top:16px;text-align:center;"><button onclick="closeHelp()" style="padding:6px 20px;border-radius:5px;border:1px solid #333;background:#222;color:#ccc;cursor:pointer;font-family:inherit;">Close</button></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// THEMES
+// ═══════════════════════════════════════════
+const themes = [
+  {id:"midnight",name:"Midnight",bg:"#0a0a0a",surface:"#141414",border:"#222",text:"#fff",muted:"#888",accent:"#3b82f6",codeBg:"#141414",kw:"#c678dd",fn:"#61dafb",str:"#98c379",vr:"#e06c75",num:"#d19a66"},
+  {id:"carbon",name:"Carbon",bg:"#000",surface:"#0a0a0a",border:"#1a1a1a",text:"#fff",muted:"#666",accent:"#fff",codeBg:"#0a0a0a",kw:"#888",fn:"#fff",str:"#aaa",vr:"#ccc",num:"#999"},
+  {id:"terminal",name:"Terminal",bg:"#0a0f0a",surface:"#0f160f",border:"#1a2a1a",text:"#33ff33",muted:"#2a8a2a",accent:"#33ff33",codeBg:"#0f160f",kw:"#66d9ef",fn:"#33ff33",str:"#e6db74",vr:"#a6e22e",num:"#ae81ff"},
+  {id:"obsidian",name:"Obsidian",bg:"#121010",surface:"#1c1816",border:"#2a2420",text:"#f0e6dc",muted:"#8a7e72",accent:"#f59e0b",codeBg:"#1c1816",kw:"#e0a060",fn:"#f5c462",str:"#a8c070",vr:"#e08060",num:"#d09050"},
+  {id:"arctic",name:"Arctic",bg:"#0c1220",surface:"#141e30",border:"#1e2e44",text:"#e8edf5",muted:"#6b7d96",accent:"#7dd3fc",codeBg:"#141e30",kw:"#c4b5fd",fn:"#7dd3fc",str:"#86efac",vr:"#fca5a5",num:"#fcd34d"},
+  {id:"neon",name:"Neon",bg:"#050505",surface:"#0a0a0a",border:"#0e2a2a",text:"#e0ffff",muted:"#336666",accent:"#06d6d6",codeBg:"#0a0a0a",kw:"#ff6ac1",fn:"#06d6d6",str:"#5af78e",vr:"#ff9f43",num:"#06d6d6"},
+  {id:"violet",name:"Violet Hour",bg:"#0e0816",surface:"#18102a",border:"#2a1e44",text:"#e8dff5",muted:"#7a6b99",accent:"#a78bfa",codeBg:"#18102a",kw:"#f472b6",fn:"#a78bfa",str:"#86efac",vr:"#fbbf24",num:"#c4b5fd"},
+  {id:"ember",name:"Ember",bg:"#110808",surface:"#1a0e0e",border:"#2a1515",text:"#fce4d6",muted:"#8a5a4a",accent:"#f97316",codeBg:"#1a0e0e",kw:"#fb923c",fn:"#f97316",str:"#a3e635",vr:"#f87171",num:"#fbbf24"},
+  {id:"cosmos",name:"Cosmos",bg:"#08060e",surface:"#100e18",border:"#1e1a2e",text:"#e0daf0",muted:"#6a5f8a",accent:"#818cf8",codeBg:"#100e18",kw:"#f472b6",fn:"#818cf8",str:"#86efac",vr:"#fbbf24",num:"#a78bfa"},
+];
+
+// ═══════════════════════════════════════════
+// SLIDE RENDERERS
+// ═══════════════════════════════════════════
+function th() { return themes.find(t => t.id === currentTheme); }
+
+function renderTitle(t, {title, subtitle, author}) {
+  return `<div style="width:100%;height:100%;background:${t.bg};display:flex;align-items:center;justify-content:center;position:relative;">
+    <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 120%,${t.accent}15 0%,transparent 70%);"></div>
+    <div style="text-align:center;position:relative;z-index:1;">
+      <div style="font-size:52px;font-weight:700;color:${t.text};letter-spacing:-1.5px;line-height:1.15;">${title}</div>
+      ${subtitle ? `<div style="font-size:22px;color:${t.muted};margin-top:16px;">${subtitle}</div>` : ''}
+      ${author ? `<div style="font-size:15px;color:${t.border};margin-top:32px;">${author}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function renderSection(t, {number, title}) {
+  return `<div style="width:100%;height:100%;background:${t.bg};display:flex;align-items:center;justify-content:center;position:relative;">
+    <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,${t.accent}0a 0%,transparent 60%);"></div>
+    <div style="text-align:center;position:relative;z-index:1;">
+      <div style="font-size:100px;font-weight:800;color:${t.accent};opacity:0.1;letter-spacing:-3px;line-height:1;">${number}</div>
+      <div style="font-size:40px;font-weight:700;color:${t.text};margin-top:-8px;">${title}</div>
+      <div style="width:40px;height:3px;background:${t.accent};margin:18px auto 0;border-radius:2px;"></div>
+    </div>
+  </div>`;
+}
+
+function renderContent(t, {heading, items}) {
+  return `<div style="width:100%;height:100%;background:${t.bg};display:flex;flex-direction:column;justify-content:center;padding:60px 80px;">
+    <div style="font-size:36px;font-weight:700;color:${t.text};margin-bottom:32px;">${heading}</div>
+    ${items.map(txt => `<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+      <div style="width:8px;height:8px;border-radius:50%;background:${t.accent};flex-shrink:0;"></div>
+      <div style="font-size:22px;color:${t.text};line-height:1.4;">${txt}</div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function renderCode(t, {title, lines, highlight}) {
+  const hl = new Set(highlight || []);
+  return `<div style="width:100%;height:100%;background:${t.bg};display:flex;flex-direction:column;justify-content:center;padding:60px 80px;">
+    <div style="font-size:13px;font-weight:600;color:${t.muted};margin-bottom:16px;text-transform:uppercase;letter-spacing:2px;">${title}</div>
+    <div style="background:${t.codeBg};border-radius:12px;padding:32px;font-family:'JetBrains Mono',Consolas,monospace;font-size:18px;line-height:1.8;border:1px solid ${t.border};">
+      ${lines.map((tokens,i) => {
+        const isHl = hl.has(i);
+        const s = isHl ? `background:${t.accent}12;margin:2px -32px;padding:0 32px;border-left:3px solid ${t.accent};` : '';
+        if (!tokens.length) return `<div style="${s}">&nbsp;</div>`;
+        return `<div style="${s}">${tokens.map(tk => `<span style="color:${t[tk.c]}">${tk.t}</span>`).join('')}</div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+function renderSplit(t, {leftCode, rightHeading, rightText}) {
+  return `<div style="width:100%;height:100%;background:${t.bg};display:flex;gap:28px;padding:60px;">
+    <div style="flex:1;background:${t.codeBg};border-radius:12px;padding:32px;font-family:'JetBrains Mono',Consolas,monospace;font-size:16px;line-height:1.8;border:1px solid ${t.border};display:flex;flex-direction:column;justify-content:center;">
+      ${leftCode.map(tokens => {
+        if (!tokens.length) return `<div>&nbsp;</div>`;
+        return `<div>${tokens.map(tk => `<span style="color:${t[tk.c]}">${tk.t}</span>`).join('')}</div>`;
+      }).join('')}
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:20px;">
+      <div style="font-size:28px;font-weight:700;color:${t.text};margin-bottom:16px;">${rightHeading}</div>
+      <div style="font-size:18px;color:${t.muted};line-height:1.6;">${rightText}</div>
+    </div>
+  </div>`;
+}
+
+function renderImage(t, {caption, mockContent}) {
+  return `<div style="width:100%;height:100%;background:${t.bg};display:flex;align-items:center;justify-content:center;padding:40px;">
+    <div style="width:100%;height:100%;background:linear-gradient(135deg,${t.surface} 0%,${t.bg} 50%,${t.surface} 100%);border-radius:12px;border:1px solid ${t.border};display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;">
+      <div style="text-align:center;">
+        <div style="font-size:20px;color:${t.text};font-weight:600;">${mockContent || ''}</div>
+      </div>
+      ${caption ? `<div style="position:absolute;bottom:0;left:0;right:0;padding:12px 20px;background:linear-gradient(transparent,${t.bg}ee);font-size:14px;color:${t.muted};">${caption}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function renderDemo(t, {title, variant, lines}) {
+  const isTerminal = variant === 'terminal';
+  return `<div style="width:100%;height:100%;background:${t.bg};padding:48px 64px;display:flex;flex-direction:column;justify-content:center;">
+    ${title ? `<div style="font-size:13px;font-weight:600;color:${t.muted};margin-bottom:16px;text-transform:uppercase;letter-spacing:2px;">${title}</div>` : ''}
+    <div style="background:${isTerminal ? t.bg : t.surface};border-radius:10px;overflow:hidden;border:1px solid ${t.border};flex:1;display:flex;flex-direction:column;">
+      <div style="display:flex;align-items:center;gap:6px;padding:10px 14px;background:${t.bg};border-bottom:1px solid ${t.border};">
+        <div style="display:flex;gap:5px;">
+          <div style="width:11px;height:11px;border-radius:50%;background:#ff5f56;"></div>
+          <div style="width:11px;height:11px;border-radius:50%;background:#ffbd2e;"></div>
+          <div style="width:11px;height:11px;border-radius:50%;background:#27c93f;"></div>
+        </div>
+        <div style="font-size:12px;color:${t.muted};margin-left:6px;font-family:monospace;">${isTerminal ? 'Terminal' : 'localhost:3000'}</div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px 28px;font-family:'JetBrains Mono',monospace;font-size:17px;line-height:2;">
+        ${lines.map(l => `<div>${l}</div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// PRESENTATIONS
+// ═══════════════════════════════════════════
+const presentations = {
+  remotion: {
+    name: "Remotion: Get Your Ideas Out There",
+    slides: [
+      {type:'title', dur:5, data:{title:'Remotion', subtitle:'Get Your Ideas Out There', author:'Make videos with React'}},
+      {type:'section', dur:3, data:{number:'01', title:'The Problem'}},
+      {type:'content', dur:7, data:{heading:'Video Creation is Broken', items:[
+        'Designer tools don\'t scale — every video is manual work',
+        'Template engines are rigid — limited to what they offer',
+        'Developers are locked out — no programmatic access',
+        'Personalization at scale? Forget about it',
+      ]}},
+      {type:'section', dur:3, data:{number:'02', title:'The Idea'}},
+      {type:'content', dur:7, data:{heading:'What if Videos Were Code?', items:[
+        'Every frame is a React component',
+        'Data in, video out — fully parameterized',
+        'Version control, code review, CI/CD — all apply',
+        'If you can build a website, you can make a video',
+      ]}},
+      {type:'code', dur:8, data:{title:'This is a Video', lines:[
+        [{c:'kw',t:'export const'},{c:'fn',t:' HelloWorld'},{c:'muted',t:' = () => {'}],
+        [{c:'kw',t:'  const'},{c:'vr',t:' frame'},{c:'muted',t:' = '},{c:'fn',t:'useCurrentFrame'},{c:'muted',t:'();'}],
+        [{c:'kw',t:'  const'},{c:'vr',t:' opacity'},{c:'muted',t:' = '},{c:'fn',t:'spring'},{c:'muted',t:'({ '}],
+        [{c:'muted',t:'    '},{c:'vr',t:'frame'},{c:'muted',t:', '},{c:'vr',t:'fps'},{c:'muted',t:': '},{c:'num',t:'30'},{c:'muted',t:', '},{c:'vr',t:'durationInFrames'},{c:'muted',t:': '},{c:'num',t:'20'}],
+        [{c:'muted',t:'  });'}],
+        [{c:'kw',t:'  return'},{c:'muted',t:' ('}],
+        [{c:'vr',t:'    <h1'},{c:'muted',t:' style={{ opacity }}>'}],
+        [{c:'str',t:'      Welcome to Remotion'}],
+        [{c:'vr',t:'    </h1>'},{c:'muted',t:')'}],
+        [{c:'muted',t:'};'}],
+      ], highlight:[1,2]}},
+      {type:'section', dur:3, data:{number:'03', title:'What You Get'}},
+      {type:'content', dur:7, data:{heading:'The Remotion Toolkit', items:[
+        'Remotion Studio — live preview while you code',
+        'Remotion Player — embed videos in any React app',
+        'Remotion Lambda — render at scale on AWS',
+        '1.4M installs/month · 40K GitHub stars',
+      ]}},
+      {type:'split', dur:7, data:{
+        leftCode:[
+          [{c:'muted',t:'// Define once'}],
+          [{c:'kw',t:'const'},{c:'vr',t:' config'},{c:'muted',t:' = {'}],
+          [{c:'vr',t:'  name'},{c:'muted',t:': '},{c:'str',t:'"Sarah"'},{c:'muted',t:','}],
+          [{c:'vr',t:'  metric'},{c:'muted',t:': '},{c:'num',t:'2847'},{c:'muted',t:','}],
+          [{c:'vr',t:'  color'},{c:'muted',t:': '},{c:'str',t:'"#3b82f6"'},{c:'muted',t:','}],
+          [{c:'muted',t:'};'}],
+          [],
+          [{c:'muted',t:'// Render 10,000 variants'}],
+          [{c:'fn',t:'renderAll'},{c:'muted',t:'('},{c:'vr',t:'users'},{c:'muted',t:'.map('},{c:'vr',t:'config'},{c:'muted',t:'));'}],
+        ],
+        rightHeading:'Personalization at Scale',
+        rightText:'Same video template, different data. Render thousands of personalized videos — year-in-review, onboarding, reports — all from a single React component.',
+      }},
+      {type:'demo', dur:6, data:{title:'Ship It', variant:'terminal', lines:[
+        `<span style="color:var(--accent)">$</span> <span style="color:var(--text)">npx remotion render src/index.ts MyVideo out/video.mp4</span>`,
+        `<span style="color:var(--muted)">ℹ Rendering 450 frames...</span>`,
+        `<span style="color:var(--muted)">████████████████████████████ 100%</span>`,
+        `<span style="color:var(--accent)">✓</span> <span style="color:var(--text)">out/video.mp4</span> <span style="color:var(--muted)">(8.2MB, 15s @ 30fps)</span>`,
+      ]}},
+      {type:'content', dur:7, data:{heading:'Who\'s Using Remotion?', items:[
+        'GitHub — automated release videos',
+        'Spotify — personalized Wrapped videos',
+        'Product Hunt — launch day videos from metadata',
+        '300+ contributors building the ecosystem',
+      ]}},
+      {type:'title', dur:5, data:{title:'Your Idea Deserves<br>to Move', subtitle:'remotion.dev — Start building today'}},
+    ]
+  },
+
+  elm: {
+    name: "Why Elm Matters",
+    slides: [
+      {type:'title', dur:5, data:{title:'Why Elm Matters', subtitle:'Zero runtime exceptions. For real.', author:'A language for reliable web apps'}},
+      {type:'section', dur:3, data:{number:'01', title:'The JavaScript Problem'}},
+      {type:'content', dur:7, data:{heading:'We\'ve All Been Here', items:[
+        'undefined is not a function — in production, at 2am',
+        'Refactoring with fear — "what else did I break?"',
+        'npm install hope — praying dependencies don\'t conflict',
+        'TypeScript helps, but null still slips through',
+      ]}},
+      {type:'section', dur:3, data:{number:'02', title:'Enter Elm'}},
+      {type:'content', dur:7, data:{heading:'What is Elm?', items:[
+        'A functional language that compiles to JavaScript',
+        'If it compiles, it works — no runtime exceptions',
+        'Friendly compiler messages that teach, not scold',
+        'Built-in architecture — every app is structured the same',
+      ]}},
+      {type:'code', dur:8, data:{title:'Elm Looks Like This', lines:[
+        [{c:'kw',t:'type'},{c:'fn',t:' Msg'}],
+        [{c:'muted',t:'    = '},{c:'vr',t:'Increment'}],
+        [{c:'muted',t:'    | '},{c:'vr',t:'Decrement'}],
+        [],
+        [{c:'fn',t:'update'},{c:'muted',t:' : '},{c:'vr',t:'Msg'},{c:'muted',t:' -> '},{c:'vr',t:'Model'},{c:'muted',t:' -> '},{c:'vr',t:'Model'}],
+        [{c:'fn',t:'update'},{c:'vr',t:' msg model'},{c:'muted',t:' ='}],
+        [{c:'muted',t:'    '},{c:'kw',t:'case'},{c:'vr',t:' msg'},{c:'kw',t:' of'}],
+        [{c:'muted',t:'        '},{c:'vr',t:'Increment'},{c:'muted',t:' ->'}],
+        [{c:'muted',t:'            model + '},{c:'num',t:'1'}],
+        [{c:'muted',t:'        '},{c:'vr',t:'Decrement'},{c:'muted',t:' ->'}],
+        [{c:'muted',t:'            model - '},{c:'num',t:'1'}],
+      ], highlight:[4,5]}},
+      {type:'split', dur:7, data:{
+        leftCode:[
+          [{c:'muted',t:'-- The compiler catches this:'}],
+          [],
+          [{c:'fn',t:'update'},{c:'vr',t:' msg model'},{c:'muted',t:' ='}],
+          [{c:'muted',t:'    '},{c:'kw',t:'case'},{c:'vr',t:' msg'},{c:'kw',t:' of'}],
+          [{c:'muted',t:'        '},{c:'vr',t:'Increment'},{c:'muted',t:' ->'}],
+          [{c:'muted',t:'            model + '},{c:'num',t:'1'}],
+          [],
+          [{c:'str',t:'-- ERROR: Missing pattern'}],
+          [{c:'str',t:'-- Decrement is not handled'}],
+        ],
+        rightHeading:'No Forgotten Cases',
+        rightText:'Add a new message type? The compiler finds every place in your code that needs updating. Not at runtime. Not in code review. At compile time, instantly.',
+      }},
+      {type:'section', dur:3, data:{number:'03', title:'The Proof'}},
+      {type:'content', dur:7, data:{heading:'NoRedInk\'s Story', items:[
+        '300,000+ lines of Elm in production',
+        'Four years running',
+        'Zero runtime exceptions',
+        'Engineers refactor with total confidence',
+      ]}},
+      {type:'content', dur:7, data:{heading:'What You Actually Get', items:[
+        'Fearless refactoring — the compiler has your back',
+        'No null, no undefined — Maybe and Result instead',
+        'Enforced semantic versioning — no surprise breaking changes',
+        'Sub-second compilation — even on large codebases',
+      ]}},
+      {type:'code', dur:8, data:{title:'JavaScript Interop', lines:[
+        [{c:'muted',t:'// In your JS:'}],
+        [{c:'kw',t:'const'},{c:'vr',t:' app'},{c:'muted',t:' = '},{c:'fn',t:'Elm'},{c:'muted',t:'.'},{c:'fn',t:'Main'},{c:'muted',t:'.'},{c:'fn',t:'init'},{c:'muted',t:'({'}],
+        [{c:'muted',t:'    '},{c:'vr',t:'node'},{c:'muted',t:': document.getElementById('},{c:'str',t:'"app"'},{c:'muted',t:')'}],
+        [{c:'muted',t:'});'}],
+        [],
+        [{c:'muted',t:'// Gradual adoption — one component at a time'}],
+        [{c:'muted',t:'// Elm controls a DOM node, JS handles the rest'}],
+        [{c:'vr',t:'app'},{c:'muted',t:'.'},{c:'fn',t:'ports'},{c:'muted',t:'.'},{c:'fn',t:'sendData'},{c:'muted',t:'.'},{c:'fn',t:'send'},{c:'muted',t:'('},{c:'str',t:'"hello"'},{c:'muted',t:');'}],
+      ], highlight:[1,2,3]}},
+      {type:'section', dur:3, data:{number:'04', title:'Is It For You?'}},
+      {type:'content', dur:7, data:{heading:'Elm is For You If...', items:[
+        'You\'re tired of runtime surprises in production',
+        'You want to refactor without fear',
+        'You value correctness over moving fast and breaking things',
+        'You believe the compiler should work harder than you',
+      ]}},
+      {type:'title', dur:5, data:{title:'Write Code That<br>Just Works', subtitle:'elm-lang.org — Try it today'}},
+    ]
+  }
+};
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let currentTheme = localStorage.getItem('ss-theme') || 'midnight';
+let currentPres = localStorage.getItem('ss-pres') || 'remotion';
+let currentSlide = 0;
+let playing = true;
+let timer = null;
+let helpOpen = false;
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+const themeSel = document.getElementById('theme-select');
+themes.forEach(t => { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; themeSel.appendChild(o); });
+themeSel.value = currentTheme;
+
+const presSel = document.getElementById('pres-select');
+Object.entries(presentations).forEach(([k,v]) => { const o = document.createElement('option'); o.value = k; o.textContent = v.name; presSel.appendChild(o); });
+presSel.value = currentPres;
+
+function slides() { return presentations[currentPres].slides; }
+
+// ═══════════════════════════════════════════
+// RENDERING
+// ═══════════════════════════════════════════
+function renderSlide(slideData) {
+  const t = th();
+  // Set CSS vars for demo slides that use var() references
+  const style = `--accent:${t.accent};--text:${t.text};--muted:${t.muted};`;
+  let html = '';
+  switch(slideData.type) {
+    case 'title': html = renderTitle(t, slideData.data); break;
+    case 'section': html = renderSection(t, slideData.data); break;
+    case 'content': html = renderContent(t, slideData.data); break;
+    case 'code': html = renderCode(t, slideData.data); break;
+    case 'split': html = renderSplit(t, slideData.data); break;
+    case 'image': html = renderImage(t, slideData.data); break;
+    case 'demo': html = renderDemo(t, slideData.data); break;
+  }
+  return `<div style="width:100%;height:100%;${style}">${html}</div>`;
+}
+
+function showSlide(idx, animate) {
+  const s = slides();
+  currentSlide = ((idx % s.length) + s.length) % s.length;
+  const cur = document.getElementById('slide-current');
+  const nxt = document.getElementById('slide-next');
+
+  if (animate) {
+    nxt.innerHTML = renderSlide(s[currentSlide]);
+    nxt.style.opacity = '1';
+    cur.style.opacity = '0';
+    setTimeout(() => {
+      cur.innerHTML = nxt.innerHTML;
+      cur.style.opacity = '1';
+      nxt.style.opacity = '0';
+    }, 500);
+  } else {
+    cur.innerHTML = renderSlide(s[currentSlide]);
+  }
+
+  document.getElementById('progress').style.width = ((currentSlide / (s.length - 1)) * 100) + '%';
+  document.getElementById('counter').textContent = (currentSlide + 1) + ' / ' + s.length;
+  document.getElementById('progress').style.background = th().accent;
+
+  scheduleNext();
+}
+
+function scheduleNext() {
+  clearTimeout(timer);
+  if (!playing) return;
+  const dur = slides()[currentSlide].dur * 1000;
+  timer = setTimeout(() => showSlide(currentSlide + 1, true), dur);
+}
+
+// ═══════════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════════
+function togglePlay() {
+  playing = !playing;
+  document.getElementById('play-btn').textContent = playing ? '⏸ Pause' : '▶ Play';
+  if (playing) scheduleNext();
+  else clearTimeout(timer);
+}
+
+function switchTheme(id) {
+  currentTheme = id;
+  localStorage.setItem('ss-theme', id);
+  showSlide(currentSlide, false);
+}
+
+function switchPresentation(id) {
+  currentPres = id;
+  currentSlide = 0;
+  localStorage.setItem('ss-pres', id);
+  showSlide(0, false);
+}
+
+function nextTheme() {
+  const idx = themes.findIndex(t => t.id === currentTheme);
+  const next = (idx + 1) % themes.length;
+  themeSel.value = themes[next].id;
+  switchTheme(themes[next].id);
+}
+
+function nextPresentation() {
+  const keys = Object.keys(presentations);
+  const idx = keys.indexOf(currentPres);
+  const next = (idx + 1) % keys.length;
+  presSel.value = keys[next];
+  switchPresentation(keys[next]);
+}
+
+function closeHelp() { helpOpen = false; document.getElementById('help').classList.remove('open'); }
+function toggleHelp() { helpOpen = !helpOpen; document.getElementById('help').classList.toggle('open'); }
+function toggleControls() { document.getElementById('controls').classList.toggle('show'); }
+
+// ═══════════════════════════════════════════
+// KEYBOARD
+// ═══════════════════════════════════════════
+document.addEventListener('keydown', (e) => {
+  if (helpOpen && e.key !== '?') { closeHelp(); return; }
+  const k = e.key.toLowerCase();
+  e.preventDefault();
+
+  if (k === 'd' || e.key === 'ArrowRight' || k === ' ') showSlide(currentSlide + 1, true);
+  else if (k === 'a' || e.key === 'ArrowLeft') showSlide(currentSlide - 1, true);
+  else if (k === 'p') togglePlay();
+  else if (e.key === 'Home') showSlide(0, true);
+  else if (e.key === 'End') showSlide(slides().length - 1, true);
+  else if (k === '?' || k === '/') toggleHelp();
+  else if (k === 'c') toggleControls();
+  else if (k === 't') nextTheme();
+  else if (k === 'n') nextPresentation();
+});
+
+// ═══════════════════════════════════════════
+// SCALE TO FIT
+// ═══════════════════════════════════════════
+function scaleToFit() {
+  const container = document.getElementById('slide-container');
+  const scaleX = window.innerWidth / 1280;
+  const scaleY = window.innerHeight / 720;
+  const scale = Math.min(scaleX, scaleY);
+  container.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', scaleToFit);
+scaleToFit();
+
+// ═══════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════
+showSlide(0, false);
+// Flash controls briefly on load
+document.getElementById('controls').classList.add('show');
+setTimeout(() => document.getElementById('controls').classList.remove('show'), 3000);
+</script>
+</body>
+</html>
