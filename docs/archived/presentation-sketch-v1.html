@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presentation Sketch — Claude + Remotion</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #111; color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.topbar { position: sticky; top: 0; z-index: 10; background: rgba(17,17,17,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid #222; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; }
+.topbar-title { font-size: 14px; font-weight: 600; }
+.topbar-info { font-size: 12px; color: #666; }
+.topbar-nav { display: flex; gap: 8px; align-items: center; }
+.topbar-nav button { padding: 4px 10px; border-radius: 4px; border: 1px solid #333; background: #1a1a1a; color: #999; font-size: 12px; cursor: pointer; font-family: inherit; }
+.topbar-nav button:hover { border-color: #555; color: #fff; }
+.topbar-nav button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+select { padding: 4px 8px; border-radius: 4px; border: 1px solid #333; background: #1a1a1a; color: #999; font-size: 12px; font-family: inherit; cursor: pointer; }
+select:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.slides { display: flex; flex-direction: column; gap: 20px; align-items: center; padding: 24px; padding-bottom: 60px; }
+.slide-frame { width: 840px; max-width: 100%; }
+.slide-num { font-size: 10px; color: #444; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 1px; }
+.slide { width: 840px; max-width: 100%; aspect-ratio: 1280/720; border-radius: 6px; overflow: hidden; border: 1px solid #222; position: relative; }
+.bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a1a; border-top: 1px solid #333; padding: 8px 24px; display: flex; align-items: center; justify-content: center; z-index: 10; font-size: 11px; color: #555; gap: 16px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">Claude + Remotion — Presentation Sketch</div>
+  <div class="topbar-nav">
+    <label style="font-size:12px;color:#666;">Theme:</label>
+    <select id="theme-select" onchange="switchTheme(this.value)"></select>
+  </div>
+  <div class="topbar-info">15 slides · Midnight theme</div>
+</div>
+
+<div class="slides" id="slides"></div>
+
+<div class="bottom-bar">
+  W/S scroll slides · Theme dropdown to switch · All slides rendered with selected theme
+</div>
+
+<script>
+const themes = {
+  midnight: {id:"midnight",name:"Midnight",bg:"#0a0a0a",surface:"#141414",border:"#222",text:"#fff",muted:"#888",accent:"#3b82f6",codeBg:"#141414",kw:"#c678dd",fn:"#61dafb",str:"#98c379",vr:"#e06c75",num:"#d19a66"},
+  carbon: {id:"carbon",name:"Carbon",bg:"#000",surface:"#0a0a0a",border:"#1a1a1a",text:"#fff",muted:"#666",accent:"#fff",codeBg:"#0a0a0a",kw:"#888",fn:"#fff",str:"#aaa",vr:"#ccc",num:"#999"},
+  terminal: {id:"terminal",name:"Terminal",bg:"#0a0f0a",surface:"#0f160f",border:"#1a2a1a",text:"#33ff33",muted:"#2a8a2a",accent:"#33ff33",codeBg:"#0f160f",kw:"#66d9ef",fn:"#33ff33",str:"#e6db74",vr:"#a6e22e",num:"#ae81ff"},
+  obsidian: {id:"obsidian",name:"Obsidian",bg:"#121010",surface:"#1c1816",border:"#2a2420",text:"#f0e6dc",muted:"#8a7e72",accent:"#f59e0b",codeBg:"#1c1816",kw:"#e0a060",fn:"#f5c462",str:"#a8c070",vr:"#e08060",num:"#d09050"},
+  arctic: {id:"arctic",name:"Arctic",bg:"#0c1220",surface:"#141e30",border:"#1e2e44",text:"#e8edf5",muted:"#6b7d96",accent:"#7dd3fc",codeBg:"#141e30",kw:"#c4b5fd",fn:"#7dd3fc",str:"#86efac",vr:"#fca5a5",num:"#fcd34d"},
+  neon: {id:"neon",name:"Neon",bg:"#050505",surface:"#0a0a0a",border:"#0e2a2a",text:"#e0ffff",muted:"#336666",accent:"#06d6d6",codeBg:"#0a0a0a",kw:"#ff6ac1",fn:"#06d6d6",str:"#5af78e",vr:"#ff9f43",num:"#06d6d6"},
+  violet: {id:"violet",name:"Violet Hour",bg:"#0e0816",surface:"#18102a",border:"#2a1e44",text:"#e8dff5",muted:"#7a6b99",accent:"#a78bfa",codeBg:"#18102a",kw:"#f472b6",fn:"#a78bfa",str:"#86efac",vr:"#fbbf24",num:"#c4b5fd"},
+  ember: {id:"ember",name:"Ember",bg:"#110808",surface:"#1a0e0e",border:"#2a1515",text:"#fce4d6",muted:"#8a5a4a",accent:"#f97316",codeBg:"#1a0e0e",kw:"#fb923c",fn:"#f97316",str:"#a3e635",vr:"#f87171",num:"#fbbf24"},
+  cosmos: {id:"cosmos",name:"Cosmos",bg:"#08060e",surface:"#100e18",border:"#1e1a2e",text:"#e0daf0",muted:"#6a5f8a",accent:"#818cf8",codeBg:"#100e18",kw:"#f472b6",fn:"#818cf8",str:"#86efac",vr:"#fbbf24",num:"#a78bfa"},
+};
+
+let currentTheme = 'midnight';
+
+// Populate theme dropdown
+const sel = document.getElementById('theme-select');
+Object.values(themes).forEach(t => {
+  const opt = document.createElement('option');
+  opt.value = t.id; opt.textContent = t.name;
+  sel.appendChild(opt);
+});
+
+function switchTheme(id) {
+  currentTheme = id;
+  document.querySelector('.topbar-info').textContent = '15 slides · ' + themes[id].name + ' theme';
+  renderAllSlides();
+}
+
+function t() { return themes[currentTheme]; }
+
+function renderAllSlides() {
+  const container = document.getElementById('slides');
+  const th = t();
+  container.innerHTML = [
+    // 1. Title
+    slideFrame(1, 'Title Slide', `
+      <div style="width:100%;height:100%;background:${th.bg};display:flex;align-items:center;justify-content:center;position:relative;">
+        <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 120%,${th.accent}15 0%,transparent 70%);"></div>
+        <div style="text-align:center;position:relative;z-index:1;">
+          <div style="font-size:46px;font-weight:700;color:${th.text};letter-spacing:-1.5px;line-height:1.15;">Making Videos with<br>Claude + Remotion</div>
+          <div style="font-size:20px;color:${th.muted};margin-top:14px;">From React Components to YouTube</div>
+          <div style="font-size:14px;color:${th.border};margin-top:28px;">Jigar Gosar</div>
+        </div>
+      </div>`),
+
+    // 2. Section Divider — What is Remotion?
+    slideFrame(2, 'Section Divider', sectionDivider('01', 'What is Remotion?')),
+
+    // 3. Content — Remotion in 30 Seconds
+    slideFrame(3, 'Content Slide', contentSlide('Remotion in 30 Seconds', [
+      'React components that render as video frames',
+      'Each frame is a function of time (frame number)',
+      'spring() and interpolate() for animations',
+      'Render to MP4, WebM, or GIF via CLI',
+    ])),
+
+    // 4. Code — The Core Idea
+    slideFrame(4, 'Code Slide', codeSlide('The Core Idea', [
+      [{c:'kw',t:'export const'},{c:'fn',t:' MyVideo'},{c:'muted',t:' = () => {'}],
+      [{c:'kw',t:'  const'},{c:'vr',t:' frame'},{c:'muted',t:' = '},{c:'fn',t:'useCurrentFrame'},{c:'muted',t:'();'}],
+      [{c:'kw',t:'  const'},{c:'vr',t:' opacity'},{c:'muted',t:' = '},{c:'fn',t:'spring'},{c:'muted',t:'({ frame, fps: '},{c:'num',t:'30'},{c:'muted',t:' });'}],
+      [{c:'kw',t:'  return'},{c:'muted',t:' ('}],
+      [{c:'vr',t:'    <div'},{c:'fn',t:' style'},{c:'muted',t:'={{ opacity }}>'}],
+      [{c:'str',t:'      Hello from frame {frame}!'}],
+      [{c:'vr',t:'    </div>'}],
+      [{c:'muted',t:'  );'}],
+      [{c:'muted',t:'};'}],
+    ], [1])),
+
+    // 5. Section Divider — Enter Claude
+    slideFrame(5, 'Section Divider', sectionDivider('02', 'Enter Claude')),
+
+    // 6. Content — Why Claude + Remotion?
+    slideFrame(6, 'Content Slide', contentSlide('Why Claude + Remotion?', [
+      'Claude writes React — Remotion IS React',
+      'Describe what you want, get working slides',
+      'Iterate on animations conversationally',
+      'Focus on content, not boilerplate',
+    ])),
+
+    // 7. Split — Prompt → Result
+    slideFrame(7, 'Split Slide', splitSlide()),
+
+    // 8. Section Divider — The Workflow
+    slideFrame(8, 'Section Divider', sectionDivider('03', 'The Workflow')),
+
+    // 9. Content — From Idea to YouTube
+    slideFrame(9, 'Content Slide', contentSlide('From Idea to YouTube', [
+      'Write slide content in Markdown',
+      'Claude generates Remotion components',
+      'Preview in browser with hot reload',
+      'Render to MP4 with one command',
+      'Upload to YouTube',
+    ])),
+
+    // 10. Demo Browser
+    slideFrame(10, 'Demo Slide (Browser)', demoBrowser()),
+
+    // 11. Demo Terminal
+    slideFrame(11, 'Demo Slide (Terminal)', demoTerminal()),
+
+    // 12. Section Divider — Tips & Tricks
+    slideFrame(12, 'Section Divider', sectionDivider('04', 'Tips & Tricks')),
+
+    // 13. Content — Getting the Best Results
+    slideFrame(13, 'Content Slide', contentSlide('Getting the Best Results', [
+      'Be specific about animations and timing',
+      'Use Tailwind classes — Claude knows them well',
+      'Start simple, iterate on each slide',
+      'Let Claude handle the Remotion API details',
+    ])),
+
+    // 14. Code — Theme as Data
+    slideFrame(14, 'Code Slide', codeSlide('Pro Tip — Theme as Data', [
+      [{c:'kw',t:'const'},{c:'vr',t:' theme'},{c:'muted',t:' = {'}],
+      [{c:'vr',t:'  bg'},{c:'muted',t:': '},{c:'str',t:'"#0a0a0a"'},{c:'muted',t:','}],
+      [{c:'vr',t:'  text'},{c:'muted',t:': '},{c:'str',t:'"#ffffff"'},{c:'muted',t:','}],
+      [{c:'vr',t:'  accent'},{c:'muted',t:': '},{c:'str',t:'"#3b82f6"'},{c:'muted',t:','}],
+      [{c:'vr',t:'  codeBg'},{c:'muted',t:': '},{c:'str',t:'"#141414"'},{c:'muted',t:','}],
+      [{c:'muted',t:'};'}],
+      [],
+      [{c:'muted',t:'// Switch themes at runtime!'}],
+      [{c:'muted',t:'// Same slides, different look.'}],
+    ], [])),
+
+    // 15. End Title
+    slideFrame(15, 'Title Slide', `
+      <div style="width:100%;height:100%;background:${th.bg};display:flex;align-items:center;justify-content:center;position:relative;">
+        <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 120%,${th.accent}15 0%,transparent 70%);"></div>
+        <div style="text-align:center;position:relative;z-index:1;">
+          <div style="font-size:46px;font-weight:700;color:${th.text};letter-spacing:-1.5px;line-height:1.15;">Start Making Videos<br>Like Code</div>
+          <div style="font-size:20px;color:${th.muted};margin-top:14px;">remotion.dev + claude.ai</div>
+        </div>
+      </div>`),
+
+  ].join('');
+}
+
+function slideFrame(num, label, inner) {
+  return `<div class="slide-frame"><div class="slide-num">${num}. ${label}</div><div class="slide">${inner}</div></div>`;
+}
+
+function sectionDivider(num, title) {
+  const th = t();
+  return `<div style="width:100%;height:100%;background:${th.bg};display:flex;align-items:center;justify-content:center;position:relative;">
+    <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,${th.accent}0a 0%,transparent 60%);"></div>
+    <div style="text-align:center;position:relative;z-index:1;">
+      <div style="font-size:96px;font-weight:800;color:${th.accent};opacity:0.1;letter-spacing:-3px;line-height:1;">${num}</div>
+      <div style="font-size:38px;font-weight:700;color:${th.text};margin-top:-8px;">${title}</div>
+      <div style="width:40px;height:3px;background:${th.accent};margin:16px auto 0;border-radius:2px;"></div>
+    </div>
+  </div>`;
+}
+
+function contentSlide(heading, items) {
+  const th = t();
+  return `<div style="width:100%;height:100%;background:${th.bg};display:flex;flex-direction:column;justify-content:center;padding:50px 70px;">
+    <div style="font-size:32px;font-weight:700;color:${th.text};margin-bottom:28px;">${heading}</div>
+    ${items.map((txt,i) => `<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+      <div style="width:7px;height:7px;border-radius:50%;background:${th.accent};flex-shrink:0;"></div>
+      <div style="font-size:20px;color:${th.text};">${txt}</div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function codeSlide(title, lines, highlightLines) {
+  const th = t();
+  const hl = new Set(highlightLines || []);
+  return `<div style="width:100%;height:100%;background:${th.bg};display:flex;flex-direction:column;justify-content:center;padding:50px 70px;">
+    <div style="font-size:12px;font-weight:600;color:${th.muted};margin-bottom:14px;text-transform:uppercase;letter-spacing:2px;">${title}</div>
+    <div style="background:${th.codeBg};border-radius:10px;padding:28px;font-family:'JetBrains Mono',Consolas,monospace;font-size:17px;line-height:1.8;border:1px solid ${th.border};">
+      ${lines.map((tokens,i) => {
+        const isHl = hl.has(i);
+        const hlStyle = isHl ? `background:${th.accent}12;margin:2px -28px;padding:0 28px;border-left:3px solid ${th.accent};` : '';
+        if (!tokens.length) return `<div style="${hlStyle}">&nbsp;</div>`;
+        return `<div style="${hlStyle}">${tokens.map(tk => `<span style="color:${th[tk.c]}">${tk.t}</span>`).join('')}</div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+function splitSlide() {
+  const th = t();
+  return `<div style="width:100%;height:100%;background:${th.bg};display:flex;gap:24px;padding:50px;">
+    <div style="flex:1;background:${th.codeBg};border-radius:10px;padding:28px;font-family:'JetBrains Mono',Consolas,monospace;font-size:15px;line-height:1.8;border:1px solid ${th.border};display:flex;flex-direction:column;justify-content:center;">
+      <div style="color:${th.muted};margin-bottom:12px;">// You say:</div>
+      <div style="color:${th.str};">"Add a slide that shows</div>
+      <div style="color:${th.str};"> bullet points appearing</div>
+      <div style="color:${th.str};"> one by one with a spring</div>
+      <div style="color:${th.str};"> animation"</div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:16px;">
+      <div style="font-size:26px;font-weight:700;color:${th.text};margin-bottom:14px;">What Happens</div>
+      <div style="font-size:16px;color:${th.muted};line-height:1.6;">Claude generates a ContentSlide component with staggered spring() animations, Tailwind styling, and proper Remotion timing — ready to render.</div>
+    </div>
+  </div>`;
+}
+
+function demoBrowser() {
+  const th = t();
+  return `<div style="width:100%;height:100%;background:${th.bg};padding:40px 56px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="font-size:12px;font-weight:600;color:${th.muted};margin-bottom:14px;text-transform:uppercase;letter-spacing:2px;">Live Preview</div>
+    <div style="background:${th.surface};border-radius:8px;overflow:hidden;border:1px solid ${th.border};flex:1;display:flex;flex-direction:column;">
+      <div style="display:flex;align-items:center;gap:7px;padding:8px 12px;background:${th.bg};border-bottom:1px solid ${th.border};">
+        <div style="display:flex;gap:5px;">
+          <div style="width:10px;height:10px;border-radius:50%;background:#ff5f56;"></div>
+          <div style="width:10px;height:10px;border-radius:50%;background:#ffbd2e;"></div>
+          <div style="width:10px;height:10px;border-radius:50%;background:#27c93f;"></div>
+        </div>
+        <div style="flex:1;background:${th.surface};border-radius:4px;padding:4px 10px;font-size:12px;color:${th.muted};font-family:monospace;">localhost:3000</div>
+      </div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;">
+        <div style="text-align:center;">
+          <div style="font-size:24px;color:${th.text};font-weight:600;">Remotion Player</div>
+          <div style="font-size:14px;color:${th.muted};margin-top:6px;">Your presentation playing in the browser</div>
+          <div style="margin-top:20px;display:flex;gap:8px;justify-content:center;align-items:center;">
+            <div style="width:32px;height:32px;border-radius:50%;background:${th.accent}22;display:flex;align-items:center;justify-content:center;font-size:14px;color:${th.accent};">▶</div>
+            <div style="width:200px;height:4px;background:${th.border};border-radius:2px;overflow:hidden;">
+              <div style="width:35%;height:100%;background:${th.accent};border-radius:2px;"></div>
+            </div>
+            <div style="font-size:11px;color:${th.muted};font-family:monospace;">3/15</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function demoTerminal() {
+  const th = t();
+  return `<div style="width:100%;height:100%;background:${th.bg};padding:40px 56px;display:flex;flex-direction:column;justify-content:center;">
+    <div style="font-size:12px;font-weight:600;color:${th.muted};margin-bottom:14px;text-transform:uppercase;letter-spacing:2px;">Rendering</div>
+    <div style="background:${th.bg};border-radius:8px;overflow:hidden;border:1px solid ${th.border};flex:1;display:flex;flex-direction:column;">
+      <div style="display:flex;align-items:center;gap:5px;padding:8px 12px;border-bottom:1px solid ${th.border};">
+        <div style="display:flex;gap:4px;">
+          <div style="width:10px;height:10px;border-radius:50%;background:#ff5f56;"></div>
+          <div style="width:10px;height:10px;border-radius:50%;background:#ffbd2e;"></div>
+          <div style="width:10px;height:10px;border-radius:50%;background:#27c93f;"></div>
+        </div>
+        <div style="font-size:11px;color:${th.muted};margin-left:4px;">Terminal</div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:20px 24px;font-family:'JetBrains Mono',monospace;font-size:16px;line-height:2.2;">
+        <div><span style="color:${th.accent};">$</span> <span style="color:${th.text};">npx remotion render MyPresentation out/video.mp4</span></div>
+        <div><span style="color:${th.muted};">Rendering frame 142/450...</span></div>
+        <div style="margin-top:8px;"><span style="color:${th.accent};">✓ Done!</span> <span style="color:${th.muted};">out/video.mp4 (12.3MB)</span></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+renderAllSlides();
+</script>
+</body>
+</html>
